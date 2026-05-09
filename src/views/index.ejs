@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Novel Espresso - AI小说精炼器</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>Novel Espresso</h1>
+      <p class="subtitle">AI驱动的小说精炼工具</p>
+    </header>
+
+    <main class="main-content">
+      <div class="input-section">
+        <label for="novelText">输入小说文本</label>
+        <textarea 
+          id="novelText" 
+          placeholder="请在此粘贴您的小说文本（支持超过10000字）..."
+          rows="15"
+        ></textarea>
+        <div class="text-stats">
+          <span id="wordCount">0</span> 字
+          <span id="charCount">0</span> 字符
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="setting-group">
+          <label for="targetWordCount">目标字数</label>
+          <input 
+            type="number" 
+            id="targetWordCount" 
+            value="10000" 
+            min="1000" 
+            max="50000"
+          >
+        </div>
+        <div class="setting-group">
+          <label for="aiModel">选择AI模型</label>
+          <select id="aiModel">
+            <option value="openai">OpenAI (GPT)</option>
+            <option value="gemini">Google Gemini</option>
+            <option value="anthropic">Anthropic Claude</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="button-group">
+        <button id="analyzeBtn" class="btn btn-secondary">分析文本</button>
+        <button id="refineBtn" class="btn btn-primary">开始精炼</button>
+        <button id="clearBtn" class="btn btn-danger">清空</button>
+      </div>
+
+      <div id="loadingIndicator" class="loading hidden">
+        <div class="spinner"></div>
+        <p>AI正在精炼中，请稍候...</p>
+      </div>
+
+      <div id="analysisResult" class="result-section hidden">
+        <h3>文本分析结果</h3>
+        <pre id="analysisContent"></pre>
+      </div>
+
+      <div id="refineResult" class="result-section hidden">
+        <h3>精炼结果</h3>
+        <div class="result-stats">
+          <span class="stat-item">
+            <span class="stat-label">原文字数</span>
+            <span class="stat-value" id="originalCount">-</span>
+          </span>
+          <span class="stat-item">
+            <span class="stat-label">精炼字数</span>
+            <span class="stat-value" id="refinedCount">-</span>
+          </span>
+          <span class="stat-item">
+            <span class="stat-label">压缩率</span>
+            <span class="stat-value" id="compressionRatio">-</span>
+          </span>
+        </div>
+        <textarea 
+          id="refinedText" 
+          readonly
+          rows="15"
+          placeholder="精炼后的小说文本将显示在这里..."
+        ></textarea>
+        <button id="downloadBtn" class="btn btn-success">下载精炼文本</button>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <p>&copy; 2026 Novel Espresso. All rights reserved.</p>
+    </footer>
+  </div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>
