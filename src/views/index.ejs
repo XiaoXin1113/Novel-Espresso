@@ -5,94 +5,273 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Novel Espresso - AI小说精炼器</title>
   <link rel="stylesheet" href="/css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
   <div class="container">
     <header class="header">
-      <h1>Novel Espresso</h1>
+      <div class="logo">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 20h9"></path>
+          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+        </svg>
+        <h1>Novel Espresso</h1>
+      </div>
       <p class="subtitle">AI驱动的小说精炼工具</p>
+      <div class="tagline">提取精华，品味文字</div>
     </header>
 
     <main class="main-content">
-      <div class="input-section">
-        <label for="novelText">输入小说文本</label>
-        <textarea 
-          id="novelText" 
-          placeholder="请在此粘贴您的小说文本（支持超过10000字）..."
-          rows="15"
-        ></textarea>
-        <div class="text-stats">
-          <span id="wordCount">0</span> 字
-          <span id="charCount">0</span> 字符
+      <div class="card">
+        <div class="card-header">
+          <h2>输入小说文本</h2>
+          <div class="upload-area" id="uploadArea">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <p>拖拽txt文件到此处或点击上传</p>
+            <input type="file" id="fileInput" accept=".txt" hidden>
+          </div>
+        </div>
+        <div class="card-body">
+          <textarea 
+            id="novelText" 
+            placeholder="请在此粘贴您的小说文本（支持超过10000字）..."
+            rows="8"
+          ></textarea>
+          <div class="text-stats">
+            <span class="stat">
+              <span id="wordCount">0</span> <small>字</small>
+            </span>
+            <span class="stat">
+              <span id="charCount">0</span> <small>字符</small>
+            </span>
+            <div class="progress-bar-container">
+              <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+              </div>
+              <span class="progress-text" id="progressText">0%</span>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div class="settings-section">
-        <div class="setting-group">
-          <label for="targetWordCount">目标字数</label>
-          <input 
-            type="number" 
-            id="targetWordCount" 
-            value="10000" 
-            min="1000" 
-            max="50000"
-          >
+      <div class="card">
+        <div class="card-header">
+          <h2>精炼设置</h2>
         </div>
-        <div class="setting-group">
-          <label for="aiModel">选择AI模型</label>
-          <select id="aiModel">
-            <option value="openai">OpenAI (GPT)</option>
-            <option value="gemini">Google Gemini</option>
-            <option value="anthropic">Anthropic Claude</option>
-          </select>
+        <div class="card-body">
+          <div class="settings-grid">
+            <div class="setting-item">
+              <label for="targetWordCount">目标字数</label>
+              <div class="input-with-unit">
+                <input 
+                  type="range" 
+                  id="targetSlider" 
+                  min="1000" 
+                  max="50000" 
+                  value="10000" 
+                  step="1000"
+                >
+                <input 
+                  type="number" 
+                  id="targetWordCount" 
+                  value="10000" 
+                  min="1000" 
+                  max="50000"
+                >
+                <span class="unit">字</span>
+              </div>
+              <div class="preset-buttons">
+                <button class="preset-btn" data-value="5000">5K</button>
+                <button class="preset-btn active" data-value="10000">10K</button>
+                <button class="preset-btn" data-value="20000">20K</button>
+                <button class="preset-btn" data-value="30000">30K</button>
+              </div>
+            </div>
+
+            <div class="setting-item">
+              <label for="aiModel">选择AI模型</label>
+              <select id="aiModel" class="model-select">
+                <option value="openai" data-icon="🤖">OpenAI (GPT-4o-mini)</option>
+                <option value="gemini" data-icon="✨">Google Gemini</option>
+                <option value="anthropic" data-icon="💬">Anthropic Claude</option>
+                <option value="deepseek" data-icon="🦉">DeepSeek</option>
+              </select>
+              <div class="model-info" id="modelInfo">
+                <span class="model-icon">🤖</span>
+                <span>GPT-4o-mini - 高效快速，适合日常精炼</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div class="button-group">
-        <button id="analyzeBtn" class="btn btn-secondary">分析文本</button>
-        <button id="refineBtn" class="btn btn-primary">开始精炼</button>
-        <button id="clearBtn" class="btn btn-danger">清空</button>
-      </div>
-
-      <div id="loadingIndicator" class="loading hidden">
-        <div class="spinner"></div>
-        <p>AI正在精炼中，请稍候...</p>
-      </div>
-
-      <div id="analysisResult" class="result-section hidden">
-        <h3>文本分析结果</h3>
-        <pre id="analysisContent"></pre>
-      </div>
-
-      <div id="refineResult" class="result-section hidden">
-        <h3>精炼结果</h3>
-        <div class="result-stats">
-          <span class="stat-item">
-            <span class="stat-label">原文字数</span>
-            <span class="stat-value" id="originalCount">-</span>
-          </span>
-          <span class="stat-item">
-            <span class="stat-label">精炼字数</span>
-            <span class="stat-value" id="refinedCount">-</span>
-          </span>
-          <span class="stat-item">
-            <span class="stat-label">压缩率</span>
-            <span class="stat-value" id="compressionRatio">-</span>
-          </span>
+      <div class="card">
+        <div class="card-body">
+          <div class="button-group">
+            <button id="analyzeBtn" class="btn btn-secondary">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+              分析文本
+            </button>
+            <button id="refineBtn" class="btn btn-primary">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                <line x1="12" y1="22.08" x2="12" y2="12"></line>
+              </svg>
+              开始精炼
+            </button>
+            <button id="clearBtn" class="btn btn-danger">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+                <line x1="10" y1="11" x2="10" y2="17"></line>
+                <line x1="14" y1="11" x2="14" y2="17"></line>
+              </svg>
+              清空
+            </button>
+          </div>
         </div>
-        <textarea 
-          id="refinedText" 
-          readonly
-          rows="15"
-          placeholder="精炼后的小说文本将显示在这里..."
-        ></textarea>
-        <button id="downloadBtn" class="btn btn-success">下载精炼文本</button>
+      </div>
+
+      <div id="loadingIndicator" class="loading-overlay hidden">
+        <div class="loading-content">
+          <div class="spinner"></div>
+          <p>AI正在精炼中，请稍候...</p>
+          <div class="loading-progress">
+            <div class="loading-bar">
+              <div class="loading-fill" id="loadingFill"></div>
+            </div>
+            <span class="loading-percent" id="loadingPercent">0%</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="analysisResult" class="card hidden">
+        <div class="card-header">
+          <h2>文本分析</h2>
+          <button class="close-btn" id="closeAnalysis">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+        <div class="card-body">
+          <pre id="analysisContent"></pre>
+        </div>
+      </div>
+
+      <div id="refineResult" class="card hidden">
+        <div class="card-header">
+          <h2>精炼结果</h2>
+          <button class="close-btn" id="closeRefine">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+        <div class="card-body">
+          <div class="result-stats-grid">
+            <div class="stat-card">
+              <div class="stat-icon">📝</div>
+              <div class="stat-content">
+                <span class="stat-label">原文字数</span>
+                <span class="stat-value" id="originalCount">-</span>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon">✨</div>
+              <div class="stat-content">
+                <span class="stat-label">精炼字数</span>
+                <span class="stat-value" id="refinedCount">-</span>
+              </div>
+            </div>
+            <div class="stat-card highlight">
+              <div class="stat-icon">📊</div>
+              <div class="stat-content">
+                <span class="stat-label">压缩率</span>
+                <span class="stat-value" id="compressionRatio">-</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="result-text-container">
+            <textarea 
+              id="refinedText" 
+              readonly
+              rows="10"
+              placeholder="精炼后的小说文本将显示在这里..."
+            ></textarea>
+          </div>
+
+          <div class="result-actions">
+            <button id="copyBtn" class="btn btn-outline">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              复制文本
+            </button>
+            <button id="downloadBtn" class="btn btn-success">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              下载文本
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="historyPanel" class="card">
+        <div class="card-header">
+          <h2>精炼历史</h2>
+          <span class="history-count" id="historyCount">0</span>
+        </div>
+        <div class="card-body">
+          <div id="historyList" class="history-list">
+            <div class="empty-state">
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+                <polyline points="10 9 9 9 8 9"></polyline>
+              </svg>
+              <p>暂无精炼历史</p>
+            </div>
+          </div>
+        </div>
       </div>
     </main>
 
     <footer class="footer">
       <p>&copy; 2026 Novel Espresso. All rights reserved.</p>
+      <div class="footer-links">
+        <a href="#" target="_blank">使用帮助</a>
+        <a href="#" target="_blank">API文档</a>
+        <a href="#" target="_blank">联系我们</a>
+      </div>
     </footer>
+
+    <div id="toast" class="toast hidden">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="toastIcon">
+        <circle cx="12" cy="12" r="10"></circle>
+        <polyline points="16 10 10 16 8 14"></polyline>
+      </svg>
+      <span id="toastMessage"></span>
+    </div>
   </div>
 
   <script src="/js/app.js"></script>

@@ -19,8 +19,9 @@ class NovelController {
         });
       }
 
-      const refinedText = await aiService.refineNovel(text, targetWordCount, model);
-      const refinedWordCount = fileService.getWordCount(refinedText);
+      const result = await aiService.refineNovel(text, targetWordCount, model);
+      const refinedText = result.text;
+      const refinedWordCount = result.wordCount;
       
       const saveResult = await fileService.saveRefinedNovel(refinedText);
 
@@ -28,10 +29,13 @@ class NovelController {
         success: true,
         data: {
           refinedText,
-          originalWordCount,
+          originalWordCount: result.originalWordCount,
           refinedWordCount,
-          compressionRatio: ((originalWordCount - refinedWordCount) / originalWordCount * 100).toFixed(2),
-          saved: saveResult.success
+          compressionRatio: ((result.originalWordCount - refinedWordCount) / result.originalWordCount * 100).toFixed(2),
+          saved: saveResult.success,
+          iterations: result.iterations,
+          error: result.error,
+          logs: result.logs
         }
       });
     } catch (error) {
