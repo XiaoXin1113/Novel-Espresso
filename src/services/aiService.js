@@ -270,63 +270,59 @@ class AIService {
   }
 
   buildRefinePrompt(text, targetWordCount, iteration, previousLogs) {
-    let prompt = `
-你是一位严格的小说精炼专家，必须精确控制字数。
-
-## 任务要求
-**目标字数**: ${targetWordCount} 字
-**硬性限制**: 输出字数绝对不能超过 ${targetWordCount} 字
-
-## 精炼策略
-1. **分析结构**: 仔细阅读并理解故事结构
-2. **提取核心**: 提取主要人物、核心情节和关键转折点
-3. **严格控制**: 确保最终输出字数在 ${targetWordCount} 字以内
-4. **保持完整**: 保证故事有完整的开头、发展和结局
-
-## 内容取舍原则
-- **必须保留**: 主角、核心冲突、关键转折、故事结局
-- **可以删除**: 次要人物、次要情节、冗余描写、重复内容
-- **可以精简**: 环境描写、心理活动、对话细节
-
-`;
-
-    if (iteration > 1 && previousLogs.length > 0) {
-      const lastLog = previousLogs[previousLogs.length - 1];
-      const error = lastLog.afterWordCount - targetWordCount;
-      const absError = Math.abs(error);
+    let prompt = '';
+    
+    // 第一次迭代：使用严格的压缩提示
+    if (iteration === 1) {
+      prompt = `你是无情的小说压缩AI。你唯一的工作是将文本压缩到正好 ${targetWordCount} 个字。
       
-      if (error > 0) {
-        const ratio = ((error / targetWordCount) * 100).toFixed(1);
-        prompt += `## 迭代调整（需要删减）
-上一次输出 ${lastLog.afterWordCount} 字，超出目标 ${error} 字（约${ratio}%）。
-请大幅精简内容：
-- 删除更多次要人物和支线情节
-- 合并重复描述
-- 简化冗长的描写
-确保本次输出不超过 ${targetWordCount} 字。
+关键规则：
+1. 输出必须正好是 ${targetWordCount} 个字（允许5%误差）
+2. 输出前必须先数清楚字数
+3. 如果超过 ${targetWordCount} 字，你就是失败的
+4. 删除任何非必要的内容
+5. 只保留：主线情节、主要人物、一个核心冲突、结局
+6. 删除所有：详细描写、情感描写、对话细节（除非关键）
 
-`;
-      } else if (absError > 500) {
-        const ratio = ((absError / targetWordCount) * 100).toFixed(1);
-        prompt += `## 迭代调整（需要扩充）
-上一次输出 ${lastLog.afterWordCount} 字，比目标少 ${absError} 字（约${ratio}%）。
-请适当增加内容：
-- 补充关键场景的细节描写
-- 增加人物心理活动
-- 丰富对话内容
-使输出更接近 ${targetWordCount} 字，但不要超过。
-
-`;
-      }
-    }
-
-    prompt += `## 需要精炼的小说原文:
-
+原文（${targetWordCount}字目标）：
 ${text}
 
-## 输出
-请直接输出精炼后的小说文本，确保字数严格控制在 ${targetWordCount} 字以内。
-`;
+请输出压缩后的文本。`;
+
+    } else {
+      // 后续迭代：根据上次结果进行调整
+      const lastLog = previousLogs[previousLogs.length - 1];
+      const error = lastLog.afterWordCount - targetWordCount;
+      const excess = Math.abs(error);
+      const percentOver = ((excess / targetWordCount) * 100).toFixed(1);
+      
+      if (error > 0) {
+        // 上次输出过多，需要删减
+        prompt = `紧急：上一次输出 ${lastLog.afterWordCount} 字，超出目标 ${targetWordCount} 字 ${excess} 字（${percentOver}%）。
+
+你必须再减少 ${excess} 字。
+
+严格限制：
+- 主线情节：最多使用目标字数的60%
+- 只保留1-2个主要人物
+- 每个场景最多3-5句话
+- 删除所有冗余描述
+- 输出必须小于等于 ${targetWordCount} 字
+
+你的文本（${lastLog.afterWordCount}字）：
+${text}`;
+      } else {
+        // 上次输出过少，需要扩充
+        prompt = `紧急：上一次输出 ${lastLog.afterWordCount} 字，少于目标 ${targetWordCount} 字 ${excess} 字。
+
+你必须再增加 ${excess} 字。
+
+增加更多关键场景的细节，使输出接近 ${targetWordCount} 字。
+
+你的文本（${lastLog.afterWordCount}字）：
+${text}`;
+      }
+    }
 
     return prompt.trim();
   }
@@ -451,8 +447,8 @@ ${text}
     const response = await this.deepseek.chat.completions.create({
       model: process.env.DEEPSEEK_MODEL || 'deepseek-chat',
       messages: [{ role: 'user', content: prompt }],
-      temperature: 0.7,
-      max_tokens: 40000
+      temperature: 0.3,  // 降低随机性，提高稳定性
+      max_tokens: 15000  // 限制最大token数量
     });
 
     return response.choices[0].message.content.trim();
