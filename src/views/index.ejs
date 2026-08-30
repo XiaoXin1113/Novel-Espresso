@@ -97,13 +97,12 @@
             <div class="setting-item">
               <label for="aiModel">选择AI模型</label>
               <select id="aiModel" class="model-select">
-                <option value="openai" data-icon="🤖">OpenAI (GPT-4o-mini)</option>
-                <option value="gemini" data-icon="✨">Google Gemini</option>
-                <option value="anthropic" data-icon="💬">Anthropic Claude</option>
-                <option value="deepseek" data-icon="🦉">DeepSeek</option>
+                <option value="openai">OpenAI (GPT-4o-mini)</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="anthropic">Anthropic Claude</option>
+                <option value="deepseek">DeepSeek</option>
               </select>
               <div class="model-info" id="modelInfo">
-                <span class="model-icon">🤖</span>
                 <span>GPT-4o-mini - 高效快速，适合日常精炼</span>
               </div>
             </div>
@@ -183,21 +182,18 @@
         <div class="card-body">
           <div class="result-stats-grid">
             <div class="stat-card">
-              <div class="stat-icon">📝</div>
               <div class="stat-content">
                 <span class="stat-label">原文字数</span>
                 <span class="stat-value" id="originalCount">-</span>
               </div>
             </div>
             <div class="stat-card">
-              <div class="stat-icon">✨</div>
               <div class="stat-content">
                 <span class="stat-label">精炼字数</span>
                 <span class="stat-value" id="refinedCount">-</span>
               </div>
             </div>
             <div class="stat-card highlight">
-              <div class="stat-icon">📊</div>
               <div class="stat-content">
                 <span class="stat-label">压缩率</span>
                 <span class="stat-value" id="compressionRatio">-</span>

@@ -1,10 +1,11 @@
-require('dotenv').config();
+// Express 应用定义：中间件、路由与视图，不在此启动监听
+// Express app definition: middleware, routes and views; listening is not started here
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const { errorHandler } = require('./src/middleware/errorHandler');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
 
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
@@ -21,8 +22,8 @@ app.get('/', (req, res) => {
   res.render('index');
 });
 
-app.listen(PORT, () => {
-  console.log(`Novel Espresso server running on http://localhost:${PORT}`);
-});
+// 统一错误处理中间件，必须注册在路由之后
+// Central error middleware, must be registered after routes
+app.use(errorHandler);
 
 module.exports = app;

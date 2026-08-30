@@ -7,3 +7,9 @@ build/
 *.tmp
 .vscode/
 .idea/
+# 精炼结果输出目录
+# Refined result output directory
+output/
+# 运行日志目录
+# Runtime log directory
+logs/

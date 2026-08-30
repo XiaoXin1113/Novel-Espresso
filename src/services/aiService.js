@@ -1,45 +1,43 @@
+// AI 服务：封装多家模型提供商与迭代精炼算法
+// AI service: wraps multiple model providers and the iterative refinement algorithm
 const { OpenAI } = require('openai');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
+const config = require('../config/config');
+const textService = require('./textService');
 
 class AIService {
   constructor() {
-    this.openai = process.env.OPENAI_API_KEY ? new OpenAI({
-      apiKey: process.env.OPENAI_API_KEY
+    // 仅在配置了对应密钥时才实例化客户端
+    // Instantiate clients only when the corresponding key is configured
+    this.openai = config.openaiApiKey ? new OpenAI({ apiKey: config.openaiApiKey }) : null;
+
+    this.gemini = config.geminiApiKey ? new GoogleGenerativeAI(config.geminiApiKey) : null;
+
+    this.anthropicApiKey = config.anthropicApiKey || null;
+
+    this.deepseek = config.deepseekApiKey ? new OpenAI({
+      apiKey: config.deepseekApiKey,
+      baseURL: 'https://api.deepseek.com/v1',
     }) : null;
-    
-    this.gemini = process.env.GEMINI_API_KEY ? new GoogleGenerativeAI(
-      process.env.GEMINI_API_KEY
-    ) : null;
-    
-    this.anthropicApiKey = process.env.ANTHROPIC_API_KEY || null;
-    
-    this.deepseek = process.env.DEEPSEEK_API_KEY ? new OpenAI({
-      apiKey: process.env.DEEPSEEK_API_KEY,
-      baseURL: 'https://api.deepseek.com/v1'
-    }) : null;
-    
+
     this.logs = [];
   }
 
+  // 记录日志：同时写入内存、控制台与日志文件
+  // Log a message to memory, console and a daily log file
   log(message, level = 'info') {
     const timestamp = new Date().toISOString();
-    const logEntry = {
-      timestamp,
-      level,
-      message
-    };
-    this.logs.push(logEntry);
-    
+    this.logs.push({ timestamp, level, message });
+
     console.log(`[${timestamp}] [${level.toUpperCase()}] ${message}`);
-    
+
     const logDir = path.join(__dirname, '../../logs');
     if (!fs.existsSync(logDir)) {
       fs.mkdirSync(logDir, { recursive: true });
     }
-    
     const logFile = path.join(logDir, `refine_${new Date().toISOString().split('T')[0]}.log`);
     fs.appendFileSync(logFile, `[${timestamp}] [${level.toUpperCase()}] ${message}\n`);
   }
@@ -48,98 +46,79 @@ class AIService {
     return this.logs;
   }
 
-  countWords(text) {
-    if (!text) return 0;
-    
-    let count = 0;
-    for (let i = 0; i < text.length; i++) {
-      const char = text[i];
-      if (/[\u4e00-\u9fa5]/.test(char)) {
-        count++;
-      } else if (/[a-zA-Z]/.test(char)) {
-        let j = i;
-        while (j < text.length && /[a-zA-Z]/.test(text[j])) {
-          j++;
-        }
-        count++;
-        i = j - 1;
-      } else if (/[0-9]/.test(char)) {
-        let j = i;
-        while (j < text.length && /[0-9]/.test(text[j])) {
-          j++;
-        }
-        count++;
-        i = j - 1;
-      }
-    }
-    return count;
-  }
-
+  // 精炼小说入口：校验输入并驱动迭代精炼
+  // Refinement entry point: validate input and drive the iterative refinement
   async refineNovel(text, targetWordCount = 10000, model = 'openai') {
     if (!text || text.trim().length === 0) {
       throw new Error('No text provided');
     }
+    // 目标字数必须为正整数
+    // Target word count must be a positive integer
+    if (!Number.isInteger(targetWordCount) || targetWordCount <= 0) {
+      throw new Error('Target word count must be a positive integer');
+    }
 
-    const originalWordCount = this.countWords(text);
-    
+    const originalWordCount = textService.getWordCount(text);
     if (targetWordCount > originalWordCount) {
       throw new Error(`Target word count (${targetWordCount}) cannot exceed original word count (${originalWordCount})`);
     }
 
-    this.log(`=== 开始小说精炼任务 ===`);
+    this.log('=== 开始小说精炼任务 ===');
     this.log(`原文字数: ${originalWordCount.toLocaleString()}字`);
     this.log(`目标字数: ${targetWordCount.toLocaleString()}字`);
     this.log(`目标模型: ${model}`);
-    
+
     const compressionRatio = ((1 - targetWordCount / originalWordCount) * 100).toFixed(1);
     this.log(`压缩比例: ${compressionRatio}%`);
 
     const result = await this.iterativeRefine(text, targetWordCount, model);
-    
-    this.log(`=== 精炼任务完成 ===`);
+
+    this.log('=== 精炼任务完成 ===');
     this.log(`最终字数: ${result.wordCount.toLocaleString()}字`);
     this.log(`目标字数: ${targetWordCount.toLocaleString()}字`);
     this.log(`误差: ${result.error}字`);
     this.log(`迭代次数: ${result.iterations}次`);
-    
+
     return {
       text: result.text,
       wordCount: result.wordCount,
       iterations: result.iterations,
       logs: this.logs,
-      originalWordCount
+      originalWordCount,
     };
   }
 
+  // 迭代精炼核心算法：多轮压缩直到满足误差或达到上限
+  // Core iterative refinement: repeatedly compress until within tolerance or max iterations
   async iterativeRefine(text, targetWordCount, model, maxIterations = 5, tolerance = 1000) {
     let currentText = text;
-    let currentWordCount = this.countWords(text);
+    let currentWordCount = textService.getWordCount(text);
     let iteration = 0;
-    let logs = [];
-    
-    this.log(`===== 开始迭代精炼 =====`);
+    const iterationLogs = [];
+
+    this.log('===== 开始迭代精炼 =====');
     this.log(`原始字数: ${currentWordCount.toLocaleString()}字`);
     this.log(`目标字数: ${targetWordCount.toLocaleString()}字`);
     this.log(`允许误差: ±${tolerance}字`);
     this.log(`最大迭代: ${maxIterations}次`);
     this.log(`使用模型: ${model}`);
-    
+
     while (iteration < maxIterations) {
       iteration++;
-      
+
       const startWordCount = currentWordCount;
-      
+
       this.log(`\n--- 第 ${iteration} 次迭代开始 ---`);
       this.log(`[迭代前] 当前字数: ${startWordCount.toLocaleString()}字`);
       this.log(`[迭代前] 与目标差距: ${(startWordCount - targetWordCount > 0 ? '+' : '')}${startWordCount - targetWordCount}字`);
-      
-      const prompt = this.buildRefinePrompt(currentText, targetWordCount, iteration, logs);
-      const promptAdjustment = this.getAdjustmentDescription(iteration, logs);
+
+      const prompt = this.buildRefinePrompt(currentText, targetWordCount, iteration, iterationLogs);
+      const promptAdjustment = this.getAdjustmentDescription(iteration, iterationLogs);
       this.log(`[调整策略] ${promptAdjustment}`);
-      
+
       this.log(`[AI调用] 开始调用${model}模型...`);
       const startTime = Date.now();
-      
+
       let refinedText;
       try {
         switch (model.toLowerCase()) {
@@ -162,23 +141,23 @@ class AIService {
         this.log(`[错误] AI调用失败: ${error.message}`, 'error');
         throw error;
       }
-      
+
       const elapsed = (Date.now() - startTime) / 1000;
       this.log(`[AI调用] 完成，耗时: ${elapsed.toFixed(2)}秒`);
-      
-      let actualWordCount = this.countWords(refinedText);
+
+      const actualWordCount = textService.getWordCount(refinedText);
       const wordChange = actualWordCount - startWordCount;
       const wordChangePercent = startWordCount > 0 ? ((wordChange / startWordCount) * 100).toFixed(1) : 'N/A';
-      
+
       this.log(`[AI输出] 字数: ${actualWordCount.toLocaleString()}字`);
       this.log(`[字数变化] ${wordChange > 0 ? '增加' : '减少'} ${Math.abs(wordChange).toLocaleString()}字 (${wordChangePercent}%)`);
-      
+
       const error = actualWordCount - targetWordCount;
       const absError = Math.abs(error);
       const errorPercent = ((absError / targetWordCount) * 100).toFixed(1);
-      
+
       this.log(`[当前误差] ${error > 0 ? '+' : ''}${error}字 (${errorPercent}%)`);
-      
+
       const iterationLog = {
         iteration,
         startTime: new Date().toISOString(),
@@ -190,92 +169,84 @@ class AIService {
         errorPercent: parseFloat(errorPercent),
         duration: elapsed,
         adjustment: promptAdjustment,
-        status: 'processing'
+        status: 'processing',
       };
-      
-      logs.push(iterationLog);
-      
+
+      iterationLogs.push(iterationLog);
+
       if (absError <= tolerance) {
         iterationLog.status = 'success';
-        this.log(`[结果] ✓ 误差 ${absError}字 ≤ ${tolerance}字，符合要求`);
-        this.log(`[结果] ✓ 迭代完成，共迭代 ${iteration} 次`);
-        this.log(`===== 迭代精炼结束 =====`);
-        
-        return {
-          text: refinedText,
-          wordCount: actualWordCount,
-          error,
-          iterations: iteration,
-          logs
-        };
+        this.log(`[结果] 误差 ${absError}字 ≤ ${tolerance}字，符合要求`);
+        this.log(`[结果] 迭代完成，共迭代 ${iteration} 次`);
+        this.log('===== 迭代精炼结束 =====');
+
+        return { text: refinedText, wordCount: actualWordCount, error, iterations: iteration, logs: iterationLogs };
       }
-      
+
       if (iteration >= maxIterations) {
         iterationLog.status = 'max_iterations';
-        this.log(`[结果] ⚠️ 达到最大迭代次数(${maxIterations}次)`);
-        this.log(`[结果] ⚠️ 最终误差: ${absError}字`);
-        this.log(`===== 迭代精炼结束 =====`);
-        
-        return {
-          text: refinedText,
-          wordCount: actualWordCount,
-          error,
-          iterations: iteration,
-          logs
-        };
+        this.log(`[结果] 达到最大迭代次数(${maxIterations}次)`);
+        this.log(`[结果] 最终误差: ${absError}字`);
+        this.log('===== 迭代精炼结束 =====');
+
+        return { text: refinedText, wordCount: actualWordCount, error, iterations: iteration, logs: iterationLogs };
       }
-      
+
       iterationLog.status = 'continuing';
-      
+
       currentText = refinedText;
       currentWordCount = actualWordCount;
-      
+
       const nextAction = error > 0 ? '继续删减' : '继续扩充';
-      const nextActionDetail = error > 0 
-        ? `需要减少 ${error}字，下次迭代将更严格地精简内容` 
+      const nextActionDetail = error > 0
+        ? `需要减少 ${error}字，下次迭代将更严格地精简内容`
         : `需要增加 ${absError}字，下次迭代将适当增加细节`;
-      
-      this.log(`[下一步] 🔄 ${nextAction}`);
+
+      this.log(`[下一步] ${nextAction}`);
       this.log(`[下一步] ${nextActionDetail}`);
     }
-    
+
+    // 理论上循环内总会返回，此兜底仅为类型安全
+    // The loop always returns above; this fallback exists only for safety
     return {
-      text: refinedText,
-      wordCount: actualWordCount,
-      error: actualWordCount - targetWordCount,
-      iterations,
-      logs
+      text: currentText,
+      wordCount: currentWordCount,
+      error: currentWordCount - targetWordCount,
+      iterations: iteration,
+      logs: iterationLogs,
     };
   }
 
+  // 根据上一轮结果描述本轮调整策略
+  // Describe this round's adjustment strategy based on the previous round
   getAdjustmentDescription(iteration, previousLogs) {
     if (iteration === 1) {
       return '首次迭代：初步精炼，提取核心内容';
     }
-    
     if (!previousLogs || previousLogs.length === 0) {
       return '正常精炼';
     }
-    
     const lastLog = previousLogs[previousLogs.length - 1];
-    const error = lastLog.afterWordCount - lastLog.beforeWordCount;
-    
-    if (error > 0) {
-      return `上轮增加 ${error}字，本次将加强精简力度`;
-    } else if (error < 0) {
-      return `上轮减少 ${Math.abs(error)}字，本次将调整精简程度`;
-    } else {
-      return '保持当前精炼策略';
+    // 上轮字数变化量（正=增加，负=减少）
+    // Word change of the last round (positive = increased, negative = decreased)
+    const change = lastLog.afterWordCount - lastLog.beforeWordCount;
+    if (change > 0) {
+      return `上轮增加 ${change}字，本次将加强精简力度`;
     }
+    if (change < 0) {
+      return `上轮减少 ${Math.abs(change)}字，本次将调整精简程度`;
+    }
+    return '保持当前精炼策略';
   }
 
+  // 构建精炼提示词：首次迭代用严格压缩，后续按误差动态调整
+  // Build the refinement prompt: strict compression first, then adjust by error
   buildRefinePrompt(text, targetWordCount, iteration, previousLogs) {
-    let prompt = '';
-    
     // 第一次迭代：使用严格的压缩提示
+    // First iteration: use a strict compression prompt
     if (iteration === 1) {
-      prompt = `你是无情的小说压缩AI。你唯一的工作是将文本压缩到正好 ${targetWordCount} 个字。
-      
+      return `你是无情的小说压缩AI。你唯一的工作是将文本压缩到正好 ${targetWordCount} 个字。
+
 关键规则：
 1. 输出必须正好是 ${targetWordCount} 个字（允许5%误差）
 2. 输出前必须先数清楚字数
@@ -288,17 +259,19 @@ class AIService {
 ${text}
 
 请输出压缩后的文本。`;
+    }
 
-    } else {
-      // 后续迭代：根据上次结果进行调整
-      const lastLog = previousLogs[previousLogs.length - 1];
-      const error = lastLog.afterWordCount - targetWordCount;
-      const excess = Math.abs(error);
-      const percentOver = ((excess / targetWordCount) * 100).toFixed(1);
-      
-      if (error > 0) {
-        // 上次输出过多，需要删减
-        prompt = `紧急：上一次输出 ${lastLog.afterWordCount} 字，超出目标 ${targetWordCount} 字 ${excess} 字（${percentOver}%）。
+    // 后续迭代：根据上次结果进行调整
+    // Subsequent iterations: adjust based on the previous result
+    const lastLog = previousLogs[previousLogs.length - 1];
+    const error = lastLog.afterWordCount - targetWordCount;
+    const excess = Math.abs(error);
+    const percentOver = ((excess / targetWordCount) * 100).toFixed(1);
+
+    // 上次输出过多，需要删减
+    // Previous output was too long, needs trimming
+    if (error > 0) {
+      return `紧急：上一次输出 ${lastLog.afterWordCount} 字，超出目标 ${targetWordCount} 字 ${excess} 字（${percentOver}%）。
 
 你必须再减少 ${excess} 字。
 
@@ -311,9 +284,11 @@ ${text}
 
 你的文本（${lastLog.afterWordCount}字）：
 ${text}`;
-      } else {
-        // 上次输出过少，需要扩充
-        prompt = `紧急：上一次输出 ${lastLog.afterWordCount} 字，少于目标 ${targetWordCount} 字 ${excess} 字。
+    }
+
+    // 上次输出过少，需要扩充
+    // Previous output was too short, needs expansion
+    return `紧急：上一次输出 ${lastLog.afterWordCount} 字，少于目标 ${targetWordCount} 字 ${excess} 字。
 
 你必须再增加 ${excess} 字。
 
@@ -321,85 +296,18 @@ ${text}`;
 
 你的文本（${lastLog.afterWordCount}字）：
 ${text}`;
-      }
-    }
-
-    return prompt.trim();
-  }
-
-  smartTrim(text, targetWordCount) {
-    if (!text) return '';
-    
-    const sentences = text.split(/(?<=[。！？])/);
-    let result = '';
-    let currentCount = 0;
-    let trimmedSentences = 0;
-    
-    for (const sentence of sentences) {
-      const sentenceCount = this.countWords(sentence);
-      
-      if (currentCount + sentenceCount <= targetWordCount) {
-        result += sentence;
-        currentCount += sentenceCount;
-      } else {
-        trimmedSentences++;
-        const remaining = targetWordCount - currentCount;
-        if (remaining > 0) {
-          const trimmed = this.trimToWordCount(sentence, remaining);
-          result += trimmed;
-          currentCount += this.countWords(trimmed);
-        }
-        break;
-      }
-    }
-    
-    if (!result.endsWith('。') && !result.endsWith('！') && !result.endsWith('？')) {
-      result += '。';
-    }
-    
-    if (trimmedSentences > 0) {
-      this.log(`智能裁剪: 删除了 ${trimmedSentences} 个句子，从 ${this.countWords(text)} 字减至 ${currentCount} 字`);
-    }
-    
-    return result.trim();
-  }
-
-  trimToWordCount(text, targetWordCount) {
-    if (!text) return '';
-    
-    let wordCount = 0;
-    let result = '';
-    
-    for (let i = 0; i < text.length; i++) {
-      const char = text[i];
-      
-      if (/[\u4e00-\u9fa5]/.test(char)) {
-        if (wordCount < targetWordCount) {
-          result += char;
-          wordCount++;
-        } else {
-          break;
-        }
-      } else {
-        result += char;
-      }
-    }
-    
-    return result;
   }
 
   async callOpenAI(prompt) {
     if (!this.openai) {
       throw new Error('OpenAI API key not configured');
     }
-
     const response = await this.openai.chat.completions.create({
-      model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+      model: config.openaiModel,
       messages: [{ role: 'user', content: prompt }],
       temperature: 0.7,
-      max_tokens: 40000
+      max_tokens: 40000,
     });
-
     return response.choices[0].message.content.trim();
   }
 
@@ -407,11 +315,9 @@ ${text}`;
     if (!this.gemini) {
       throw new Error('Gemini API key not configured');
     }
-
-    const model = this.gemini.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    const model = this.gemini.getGenerativeModel({ model: config.geminiModel });
     const result = await model.generateContent(prompt);
     const response = await result.response;
-    
     return response.text().trim();
   }
 
@@ -419,23 +325,21 @@ ${text}`;
     if (!this.anthropicApiKey) {
       throw new Error('Anthropic API key not configured');
     }
-
     const response = await axios.post(
       'https://api.anthropic.com/v1/messages',
       {
-        model: 'claude-3-sonnet-20240229',
+        model: config.anthropicModel,
         max_tokens: 40000,
-        messages: [{ role: 'user', content: prompt }]
+        messages: [{ role: 'user', content: prompt }],
       },
       {
         headers: {
           'Content-Type': 'application/json',
           'x-api-key': this.anthropicApiKey,
-          'anthropic-version': '2023-06-01'
-        }
-      }
+          'anthropic-version': '2023-06-01',
+        },
+      },
     );
-
     return response.data.content[0].text.trim();
   }
 
@@ -443,40 +347,48 @@ ${text}`;
     if (!this.deepseek) {
       throw new Error('DeepSeek API key not configured');
     }
-
     const response = await this.deepseek.chat.completions.create({
-      model: process.env.DEEPSEEK_MODEL || 'deepseek-chat',
+      model: config.deepseekModel,
       messages: [{ role: 'user', content: prompt }],
-      temperature: 0.3,  // 降低随机性，提高稳定性
-      max_tokens: 15000  // 限制最大token数量
+      temperature: 0.3,
+      max_tokens: 15000,
     });
-
     return response.choices[0].message.content.trim();
   }
 
+  // 分析文本：依次尝试各提供商，返回统一结构
+  // Analyze text: try each provider in order, return a consistent structure
   async analyzeText(text) {
-    const prompt = `
-      Analyze the following text and provide:
-      1. Word count
-      2. Main themes
-      3. Key characters
-      4. Plot summary (3-5 sentences)
-      
-      Text:
-      ${text.substring(0, 5000)}${text.length > 5000 ? '...' : ''}
-    `.trim();
+    const prompt = `请分析以下文本，并输出：
+1. 字数
+2. 主要主题
+3. 关键人物
+4. 情节摘要（3-5句话）
 
-    try {
-      const response = await this.callOpenAI(prompt);
-      return { success: true, data: response };
-    } catch {
+文本：
+${text.substring(0, 5000)}${text.length > 5000 ? '...' : ''}`;
+
+    // 按顺序尝试各提供商，失败则尝试下一个
+    // Try each provider in order, moving to the next on failure
+    const providers = [
+      () => this.callOpenAI(prompt),
+      () => this.callGemini(prompt),
+      () => this.callAnthropic(prompt),
+      () => this.callDeepSeek(prompt),
+    ];
+
+    for (const call of providers) {
       try {
-        const response = await this.callGemini(prompt);
-        return { success: true, data: response };
+        const data = await call();
+        return { success: true, data };
       } catch {
-        return { success: false, error: 'All AI services are unavailable' };
+        // 单个提供商失败则继续尝试下一个
+        // Continue to the next provider when this one fails
+        continue;
       }
     }
+
+    return { success: false, error: 'All AI services are unavailable' };
   }
 
   getAvailableModels() {

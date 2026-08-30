@@ -139,7 +139,7 @@ body {
   margin-bottom: 12px;
 }
 
-.input-section textarea {
+#novelText {
   width: 100%;
   padding: 18px;
   border: 2px solid #e0e0e0;
@@ -152,7 +152,7 @@ body {
   background: #fafafa;
 }
 
-.input-section textarea:focus {
+#novelText:focus {
   outline: none;
   border-color: #667eea;
   box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
@@ -340,9 +340,6 @@ body {
   color: #666;
 }
 
-.model-icon {
-  font-size: 1.2rem;
-}
 
 .button-group {
   display: flex;
@@ -518,9 +515,6 @@ body {
   border: 1px solid rgba(102, 126, 234, 0.2);
 }
 
-.stat-icon {
-  font-size: 1.8rem;
-}
 
 .stat-content {
   display: flex;

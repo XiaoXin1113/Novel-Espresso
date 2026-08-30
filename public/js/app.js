@@ -33,11 +33,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const historyList = document.getElementById('historyList');
   const historyCount = document.getElementById('historyCount');
 
+  // 模型说明文案，用于下拉框切换时展示
+  // Model descriptions shown when the dropdown selection changes
   const modelDescriptions = {
-    openai: { icon: '🤖', desc: 'GPT-4o-mini - 高效快速，适合日常精炼' },
-    gemini: { icon: '✨', desc: 'Google Gemini - 创意丰富，多模态能力强' },
-    anthropic: { icon: '💬', desc: 'Anthropic Claude - 长文本处理能力出色' },
-    deepseek: { icon: '🦉', desc: 'DeepSeek - 中文理解优秀，性价比高' }
+    openai: 'GPT-4o-mini - 高效快速，适合日常精炼',
+    gemini: 'Google Gemini - 创意丰富，多模态能力强',
+    anthropic: 'Anthropic Claude - 长文本处理能力出色',
+    deepseek: 'DeepSeek - 中文理解优秀，性价比高'
   };
 
   let loadingInterval;
@@ -77,8 +79,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   aiModel.addEventListener('change', () => {
     const selected = aiModel.value;
-    const info = modelDescriptions[selected];
-    modelInfo.innerHTML = `<span class="model-icon">${info.icon}</span><span>${info.desc}</span>`;
+    const desc = modelDescriptions[selected];
+    modelInfo.innerHTML = `<span>${desc}</span>`;
   });
 
   uploadArea.addEventListener('click', () => {
@@ -135,7 +137,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const result = await response.json();
 
       if (result.success) {
-        analysisContent.textContent = result.data;
+        analysisContent.textContent = result.data.analysis;
         analysisResult.classList.remove('hidden');
         showToast('文本分析完成', 'success');
       } else {
@@ -274,10 +276,12 @@ document.addEventListener('DOMContentLoaded', () => {
     refineResult.classList.add('hidden');
   });
 
+  // 统计字数：中文按单字计，英文与数字按连续串计，与后端 textService 保持一致
+  // Count words: CJK per character, latin/digit runs as one word, matching the backend textService
   function countWords(text) {
-    const chineseChars = (text.match(/[\u4e00-\u9fa5]/g) || []).length;
-    const englishWords = text.replace(/[\u4e00-\u9fa5]/g, ' ').split(/\s+/).filter(word => word.length > 0).length;
-    return chineseChars + englishWords;
+    const cjkChars = (text.match(/[\u4e00-\u9fff]/g) || []).length;
+    const latinRuns = (text.replace(/[\u4e00-\u9fff]/g, ' ').match(/[A-Za-z0-9]+/g) || []).length;
+    return cjkChars + latinRuns;
   }
 
   function formatNumber(num) {
